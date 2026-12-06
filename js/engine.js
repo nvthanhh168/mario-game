@@ -113,20 +113,23 @@
     }
 
     startStage(stageIdx, silent = false) {
-      this.currentStageIdx = stageIdx;
-      const stage = this.stages[stageIdx];
-      const pool = MarioGame.VOCABULARY[stage.world.vocabKey] || MarioGame.VOCABULARY.tier1;
+      const safeIdx = Math.max(0, Math.min(stageIdx || 0, this.stages.length - 1));
+      this.currentStageIdx = safeIdx;
+      const stage = this.stages[safeIdx];
+      const fullPool = MarioGame.VOCABULARY[stage.world.vocabKey] || MarioGame.VOCABULARY.tier1;
+      const hasRange = typeof stage.vocabStart === 'number' && typeof stage.vocabEnd === 'number';
+      const stagePool = hasRange ? fullPool.slice(stage.vocabStart, stage.vocabEnd) : fullPool;
 
-      // Prioritize unmastered words first so kids explore all 3,400+ words!
+      // Cover 100% of this stage's dedicated dictionary slice (unmastered first on replays)
       const masteredSet = new Set(this.save.masteredWords || []);
-      const unmastered = shuffleArray(pool.filter((w) => !masteredSet.has(w.word)));
-      const mastered = shuffleArray(pool.filter((w) => masteredSet.has(w.word)));
+      const unmastered = shuffleArray(stagePool.filter((w) => !masteredSet.has(w.word)));
+      const mastered = shuffleArray(stagePool.filter((w) => masteredSet.has(w.word)));
       const orderedPool = unmastered.concat(mastered);
 
       const needed = stage.wordCount + stage.bossHits;
       const picked = orderedPool.slice(0, needed);
       while (picked.length < needed) {
-        picked.push(...shuffleArray(pool).slice(0, needed - picked.length));
+        picked.push(...shuffleArray(fullPool).slice(0, needed - picked.length));
       }
 
       this.encounters = [];

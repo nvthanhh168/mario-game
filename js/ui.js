@@ -55,12 +55,15 @@
 
     // Modals
     const mapModal = document.getElementById('map-modal');
+    const mapSummaryText = document.getElementById('map-summary-text');
     const worldsList = document.getElementById('worlds-list');
     const chkUnlockAll = document.getElementById('chk-unlock-all');
     const voiceSelect = document.getElementById('voice-select');
     const btnTestVoice = document.getElementById('btn-test-voice');
     const btnCloseMap = document.getElementById('btn-close-map');
     const btnQuickPlay = document.getElementById('btn-quick-play');
+
+    let expandedWorldId = null;
 
     const resultModal = document.getElementById('result-modal');
     const wordbookModal = document.getElementById('wordbook-modal');
@@ -395,6 +398,8 @@
 
     function openMapModal() {
       engine.setPaused(true);
+      const currentStage = engine.stages[engine.currentStageIdx];
+      expandedWorldId = (currentStage && currentStage.world && currentStage.world.id) || 1;
       populateVoiceSelect();
       renderWorldsMap();
       mapModal.classList.remove('hidden');
@@ -412,51 +417,104 @@
       worldsList.innerHTML = '';
       chkUnlockAll.checked = !!engine.save.unlockAll;
 
+      const masteredSet = new Set(engine.save.masteredWords || []);
+      const totalStages = engine.stages.length;
+      const totalWords = MarioGame.TOTAL_WORDS || 3414;
+      if (mapSummaryText) {
+        mapSummaryText.innerHTML = `🌟 Tổng <strong>${totalStages} màn chơi</strong> phủ trọn <strong>100% (${totalWords} từ)</strong> — đã thuộc <strong>${masteredSet.size}/${totalWords}</strong> từ:`;
+      }
+
       let flatIdx = 0;
       MarioGame.WORLDS.forEach((world) => {
+        const pool = MarioGame.VOCABULARY[world.vocabKey] || [];
+        let worldMastered = 0;
+        pool.forEach((v) => {
+          if (masteredSet.has(v.word)) worldMastered++;
+        });
+        let worldCleared = 0;
+        world.stages.forEach((st) => {
+          if ((engine.save.stars[st.id] || 0) > 0) worldCleared++;
+        });
+
+        const isExpanded = expandedWorldId === world.id;
         const wCard = document.createElement('div');
         wCard.className = 'world-card';
 
         const top = document.createElement('div');
-        top.className = 'world-card-top';
+        top.className = 'world-card-top is-clickable';
         top.innerHTML = `
-          <div class="world-name">
-            <span>🌍 Thế giới ${world.id}: ${world.name}</span>
-            <span class="tier-badge ${world.tierClass}">${world.tierLabel}</span>
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <div class="world-name">
+              <span>🌍 Thế giới ${world.id}: ${world.name}</span>
+              <span class="tier-badge ${world.tierClass}">${world.tierLabel}</span>
+            </div>
+            <span style="font-size:12.5px;font-weight:700;color:#475470;">${world.desc}</span>
           </div>
-          <span style="font-size:13px;font-weight:700;color:#475470;">${world.desc}</span>
+          <div class="world-card-right">
+            <span class="world-progress-pill">${worldCleared}/${world.stages.length} màn • ${worldMastered}/${pool.length} từ ✅</span>
+            <button type="button" class="btn-arcade btn-sm ${isExpanded ? 'gold' : ''}">${isExpanded ? '▲ Thu gọn' : `▼ Xem ${world.stages.length} màn`}</button>
+          </div>
         `;
+        top.addEventListener('click', () => {
+          expandedWorldId = isExpanded ? null : world.id;
+          renderWorldsMap();
+        });
         wCard.appendChild(top);
 
-        const row = document.createElement('div');
-        row.className = 'stages-row';
+        if (isExpanded) {
+          const row = document.createElement('div');
+          row.className = 'stages-row';
 
-        world.stages.forEach((stage) => {
-          const idx = flatIdx++;
-          const unlocked = engine.save.unlockAll || idx <= engine.save.unlockedIndex;
-          const stars = engine.save.stars[stage.id] || 0;
-          const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+          world.stages.forEach((stage, sOffset) => {
+            const idx = flatIdx + sOffset;
+            const unlocked = engine.save.unlockAll || idx <= engine.save.unlockedIndex;
+            const stars = engine.save.stars[stage.id] || 0;
+            const starStr = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
 
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'stage-btn';
-          btn.disabled = !unlocked;
-          btn.innerHTML = `
-            <div class="stage-info">
-              <h4>${unlocked ? (stage.hasPrincess ? '👸 ' : '🍄 ') : '🔒 '}${stage.title}</h4>
-              <p>${stage.subtitle}</p>
-            </div>
-            <div class="stage-stars">${starStr}</div>
-          `;
-          btn.addEventListener('click', () => {
-            btn.blur();
-            mapModal.classList.add('hidden');
-            engine.startStage(idx);
+            const slice = pool.slice(stage.vocabStart, stage.vocabEnd);
+            let sliceMastered = 0;
+            slice.forEach((v) => {
+              if (masteredSet.has(v.word)) sliceMastered++;
+            });
+            const allStageDone = slice.length > 0 && sliceMastered === slice.length;
+
+            const icon = !unlocked
+              ? '🔒'
+              : stage.hasPrincess
+                ? '👸'
+                : stage.isMiniBoss
+                  ? '👹'
+                  : '🍄';
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'stage-btn';
+            if (idx === engine.currentStageIdx) btn.classList.add('is-current');
+            if (allStageDone) btn.classList.add('stage-mastered');
+            btn.disabled = !unlocked;
+            btn.title = stage.subtitle;
+            btn.innerHTML = `
+              <div class="stage-top-line">
+                <h4>${icon} Màn ${stage.id}</h4>
+                <span class="stage-stars">${starStr}</span>
+              </div>
+              <div class="stage-info">
+                <p>${stage.rangeNum} (${stage.wordRangeText})</p>
+                <p>${stage.bossHits > 0 ? `Boss ${stage.bossHits} đòn • ` : ''}${sliceMastered}/${slice.length} từ ${allStageDone ? '✅' : ''}</p>
+              </div>
+            `;
+            btn.addEventListener('click', () => {
+              btn.blur();
+              mapModal.classList.add('hidden');
+              engine.startStage(idx);
+            });
+            row.appendChild(btn);
           });
-          row.appendChild(btn);
-        });
 
-        wCard.appendChild(row);
+          wCard.appendChild(row);
+        }
+
+        flatIdx += world.stages.length;
         worldsList.appendChild(wCard);
       });
     }
