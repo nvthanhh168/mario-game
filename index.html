@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mario Game — Gõ Chữ Tiếng Anh & Giải Cứu Công Chúa</title>
+  <meta name="description" content="Trò chơi gõ phím học từ vựng tiếng Anh theo phong cách Mario dành cho trẻ em từ dễ đến khó, nhiệm vụ giải cứu Công Chúa." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23e63946'/%3E%3Ccircle cx='32' cy='32' r='18' fill='%23ffffff'/%3E%3Ctext x='32' y='40' font-family='Arial' font-weight='bold' font-size='26' text-anchor='middle' fill='%23e63946'%3EM%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top HUD -->
+    <header class="hud-bar">
+      <div class="hud-brand">
+        <div class="brand-cap" aria-hidden="true">M</div>
+        <div class="brand-text">
+          <h1>Mario Game</h1>
+          <div class="brand-sub">Gõ Tiếng Anh • Giải Cứu Công Chúa</div>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill hearts" id="hud-hearts" title="Mạng của Mario">❤️❤️❤️</div>
+        <div class="stat-pill stage" id="hud-stage">Màn 1-1</div>
+        <div class="stat-pill coins">🪙 <span id="hud-coins">0</span></div>
+        <div class="stat-pill combo" id="hud-combo">⚡ 0</div>
+        <div class="stat-pill" id="hud-wpm">0 WPM</div>
+        <div class="stat-pill" id="hud-acc">100%</div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" class="btn-arcade" id="btn-sfx" title="Bật/Tắt âm thanh hiệu ứng">🔊 SFX</button>
+        <button type="button" class="btn-arcade" id="btn-voice" title="Bật/Tắt tự động đọc từ tiếng Anh">🗣️ Giọng Mỹ</button>
+        <button type="button" class="btn-arcade gold" id="btn-open-wordbook">📖 Từ Điển</button>
+        <button type="button" class="btn-arcade primary" id="btn-open-map">🗺️ Chọn Màn</button>
+      </div>
+    </header>
+
+    <!-- Main 2D Mario Canvas -->
+    <main class="stage-card">
+      <canvas id="game-canvas" width="960" height="310"></canvas>
+
+      <div class="stage-progress-bar">
+        <span>🏃 Mario</span>
+        <div class="progress-track">
+          <div class="progress-fill" id="stage-progress-fill"></div>
+        </div>
+        <span id="stage-progress-text">0%</span>
+        <span>🏰👸</span>
+      </div>
+
+      <div class="canvas-toast" id="canvas-toast"></div>
+    </main>
+
+    <!-- Typing & Learning Deck -->
+    <section class="typing-deck" aria-label="Bảng gõ từ tiếng Anh">
+      <div class="word-mission-row">
+        <div class="word-clue">
+          <div class="clue-emoji" id="clue-emoji">🐱</div>
+          <div class="clue-meta">
+            <span class="mission-tag" id="mission-tag">🪙 Gõ để lấy xu</span>
+            <div class="word-phonetics">
+              <span class="pos-badge" id="word-pos">n</span>
+              <span class="ipa-text" id="word-ipa">/kæt/</span>
+            </div>
+            <span class="vi-meaning" id="vi-meaning">Con mèo</span>
+          </div>
+        </div>
+
+        <div class="letter-tiles" id="letter-tiles" title="Gõ trên bàn phím để điều khiển Mario"></div>
+
+        <div class="word-controls">
+          <button type="button" class="btn-arcade icon-only gold" id="btn-speak-word" title="Nghe lại phát âm từ tiếng Anh">🔊</button>
+          <button type="button" class="btn-arcade" id="btn-meaning-toggle">👁️ Hiện Nghĩa</button>
+          <button type="button" class="btn-arcade" id="btn-kb-toggle">⌨️ Ẩn Phím</button>
+        </div>
+      </div>
+
+      <div class="example-bar" id="example-bar">
+        <div class="example-body">
+          <div class="example-en-row">
+            <span class="example-label">💬 Ví dụ:</span>
+            <span class="example-text" id="example-text">The playful cat is chasing a red ball of yarn.</span>
+          </div>
+          <div class="example-vi-text" id="example-vi-text">Chú mèo tinh nghịch đang đuổi theo cuộn len đỏ.</div>
+        </div>
+        <button type="button" class="btn-arcade btn-sm gold" id="btn-speak-example" title="Nhấn để nghe đọc câu ví dụ tiếng Anh">🔊 Nghe câu</button>
+      </div>
+
+      <div class="keyboard-wrapper" id="keyboard-wrapper"></div>
+    </section>
+  </div>
+
+  <!-- Hidden Input for Touch Devices -->
+  <input id="mobile-type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Nhập chữ cái" />
+
+  <!-- World Map / Level Select Modal -->
+  <div class="modal-backdrop hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="map-modal-title">🗺️ Bản Đồ Hành Trình Giải Cứu Công Chúa</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-arcade green" id="btn-quick-play">▶ Chơi Tiếp Ngay</button>
+          <button type="button" class="btn-arcade" id="btn-close-map">✖ Đóng</button>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <span>🌟 Kho từ vựng <strong>3.400+ từ thông dụng (Oxford)</strong> từ <strong>Rất Dễ</strong> đến <strong>Thử Thách</strong>:</span>
+        <label class="switch-label">
+          <input type="checkbox" id="chk-unlock-all" />
+          <span>Mở khóa tất cả màn (Chế độ Phụ huynh / Luyện tập)</span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <span>🎙️ Giọng đọc tiếng Anh (Anh - Mỹ):</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="voice-select" class="btn-arcade" aria-label="Chọn giọng đọc tiếng Anh Mỹ">
+            <option value="native">🇺🇸 Giọng Bản Xứ Mỹ (Người thật + Tự nhiên)</option>
+          </select>
+          <button type="button" class="btn-arcade gold" id="btn-test-voice">🔊 Nghe thử</button>
+        </div>
+      </div>
+
+      <div class="worlds-list" id="worlds-list"></div>
+    </div>
+  </div>
+
+  <!-- Stage Clear / Princess Rescue Modal -->
+  <div class="modal-backdrop hidden" id="result-modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+    <div class="modal-card">
+      <div class="result-hero">
+        <h2 class="modal-title" id="result-title" style="justify-content:center;">🎉 HOÀN THÀNH!</h2>
+        <div class="result-stars" id="result-stars">⭐⭐⭐</div>
+        <p id="result-desc" style="font-weight:700;color:#475470;"></p>
+      </div>
+
+      <div class="result-metrics">
+        <div class="metric-box">
+          <div class="metric-val" id="res-wpm">0</div>
+          <div class="metric-lbl">Tốc độ (WPM)</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val" id="res-acc">100%</div>
+          <div class="metric-lbl">Độ chính xác</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val" id="res-coins">0</div>
+          <div class="metric-lbl">Xu thu được 🪙</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-val" id="res-combo">0</div>
+          <div class="metric-lbl">Combo cao nhất</div>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin-bottom:8px;font-size:16px;">📚 Từ vựng tiếng Anh bé vừa gõ (Bấm để nghe lại):</h3>
+        <div class="wordbook-grid" id="res-words"></div>
+      </div>
+
+      <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+        <button type="button" class="btn-arcade green" id="btn-next-stage">➡ Chơi Màn Tiếp Theo</button>
+        <button type="button" class="btn-arcade gold" id="btn-retry-stage">🔄 Chơi Lại Màn Này</button>
+        <button type="button" class="btn-arcade" id="btn-result-map">🗺️ Về Bản Đồ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wordbook Modal -->
+  <div class="modal-backdrop hidden" id="wordbook-modal" role="dialog" aria-modal="true" aria-labelledby="wordbook-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="wordbook-title">📖 Từ Điển Anh - Việt Của Bé (3.400+ Từ)</h2>
+        <button type="button" class="btn-arcade" id="btn-close-wordbook">✖ Đóng</button>
+      </div>
+      <p id="wordbook-progress" style="font-weight:800;color:#475470;"></p>
+      <div class="wordbook-controls">
+        <input type="search" class="wordbook-search" id="wordbook-search" placeholder="🔍 Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..." />
+        <select class="btn-arcade" id="wordbook-filter" aria-label="Lọc trạng thái học">
+          <option value="all">Tất cả từ</option>
+          <option value="mastered">Đã thuộc ✅</option>
+          <option value="unmastered">Chưa thuộc</option>
+        </select>
+      </div>
+      <div class="wordbook-tabs" id="wordbook-tabs"></div>
+      <div class="wordbook-grid" id="wordbook-grid"></div>
+      <div class="wordbook-pager" id="wordbook-pager"></div>
+    </div>
+  </div>
+
+  <script defer src="js/vocabulary.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/sprites.js"></script>
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/ui.js"></script>
+</body>
+</html>

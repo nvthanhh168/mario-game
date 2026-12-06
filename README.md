@@ -1,0 +1,30 @@
+# 🍄 Mario Game — Gõ Chữ Tiếng Anh & Giải Cứu Công Chúa
+
+Ứng dụng web học gõ phím kết hợp **3.400+ từ vựng tiếng Anh thông dụng (Oxford 3000)** dành cho trẻ em theo phong cách Mario, phân chia **5 cấp bậc (15 màn chơi)** từ dễ đến khó với nhiệm vụ vượt chướng ngại vật, đánh bại Boss và **Giải cứu Công Chúa**.
+
+## ✨ Tính năng nổi bật
+
+- **Gõ tiếng Anh điều khiển Mario**: Mỗi từ tiếng Anh tương ứng một nhiệm vụ (mở khối `?`, nhảy qua ống cống, hạ quái vật, tấn công Boss Lâu Đài). Hệ thống ưu tiên chọn những từ bé chưa thuộc trước để khám phá dần toàn bộ kho từ vựng.
+- **Kho 3.400+ từ vựng Oxford chia 5 cấp bậc từ Rất Dễ đến Thử Thách**:
+  - **Cấp 1 (Rất Dễ — 737 từ)**: Thung Lũng Nấm — từ 1–4 chữ cái (`CAT`, `DOG`, `SUN`, `BOOK`...).
+  - **Cấp 2 (Dễ — 553 từ)**: Đồi Xanh Nắng Ấm — từ 5 chữ cái (`APPLE`, `WATER`, `SMILE`...).
+  - **Cấp 3 (Trung Bình — 559 từ)**: Hang Động Pha Lê — từ 6 chữ cái (`FRIEND`, `PLANET`, `SCHOOL`...).
+  - **Cấp 4 (Khá Khó — 876 từ)**: Vương Quốc Trên Mây — từ 7–8 chữ cái (`RAINBOW`, `DIAMOND`, `SCIENCE`...).
+  - **Cấp 5 (Thử Thách — 689 từ)**: Lâu Đài Rồng Lửa — từ 9+ chữ cái và cụm từ có phím Space (`ADVENTURE`, `SAVE PRINCESS`, `TAKE CARE OF`...).
+- **Học tiếng Anh toàn diện & luyện nghe giọng Mỹ bản xứ**: Mỗi từ vựng hiển thị **từ loại** (`n`, `v`, `adj`...), **phiên âm IPA**, nghĩa tiếng Việt, **câu ví dụ tiếng Anh kèm dịch nghĩa tiếng Việt bên dưới** và nút loa **🔊 Nghe câu** để luyện nghe, phát âm từ bản xứ Anh - Mỹ (`-us.mp3` kết hợp giọng Natural `en-US`), bàn phím ảo gợi ý phím tiếp theo và **Từ điển Anh - Việt 3.400+ từ** có tìm kiếm, phân trang và đánh dấu từ đã thuộc.
+- **Không cần cài đặt thư viện / build phức tạp**: Thuần HTML5, CSS3, Canvas và JavaScript, chạy mượt ngay khi mở file hoặc đưa lên GitHub & Vercel.
+
+## 🚀 Cách đưa lên GitHub và triển khai qua Vercel
+
+1. **Tải mã nguồn lên GitHub**:
+   - Tạo repository mới trên GitHub (ví dụ: `mario-game-typing`).
+   - Tải toàn bộ thư mục dự án (`index.html`, `vercel.json`, `css/`, `js/`, `README.md`) lên repository đó (bằng GitHub Web *Add file → Upload files*, GitHub Desktop hoặc `git push`).
+2. **Kết nối với Vercel**:
+   - Đăng nhập [Vercel](https://vercel.com) → chọn **Add New… → Project**.
+   - Chọn repository `mario-game-typing` từ GitHub của bạn.
+   - Phần **Framework Preset** giữ nguyên `Other` (không cần Build Command, Output Directory là `.` mặc định).
+   - Nhấn **Deploy** — Vercel sẽ tự động tạo đường dẫn web app trực tuyến để các bé vào chơi ngay trên máy tính hoặc máy tính bảng.
+
+## 🧪 Chơi thử trực tiếp trên máy
+
+Mở trực tiếp file `index.html` bằng trình duyệt (Chrome, Edge, Safari) để chơi ngay.
