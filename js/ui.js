@@ -1041,11 +1041,6 @@
     global.addEventListener('pagehide', () => {
       if (MarioGame.Cloud) MarioGame.Cloud.flushOnExit(engine.save);
     });
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden' && MarioGame.Cloud) {
-        MarioGame.Cloud.flushOnExit(engine.save);
-      }
-    });
 
     btnCloseWordbook.addEventListener('click', () => {
       btnCloseWordbook.blur();
@@ -1107,9 +1102,39 @@
     mobileInput.addEventListener('input', (e) => {
       const val = e.target.value;
       if (val) {
-        const lastChar = val[val.length - 1];
-        engine.handleCharInput(lastChar);
+        for (let i = 0; i < val.length; i++) {
+          if (/^[a-zA-Z ]$/.test(val[i])) {
+            engine.handleCharInput(val[i]);
+          }
+        }
         e.target.value = '';
+      }
+    });
+
+    let lastFocusSyncAt = 0;
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'hidden') {
+        if (MarioGame.Cloud) MarioGame.Cloud.flushOnExit(engine.save);
+        return;
+      }
+      if (
+        document.visibilityState === 'visible' &&
+        MarioGame.Cloud &&
+        MarioGame.Cloud.isServerMode &&
+        MarioGame.Cloud.getUser() &&
+        Date.now() - lastFocusSyncAt > 15000
+      ) {
+        lastFocusSyncAt = Date.now();
+        try {
+          const data = await MarioGame.Cloud.checkSession();
+          if (data && data.authenticated && data.save) {
+            engine.setAccount(data.user.key, data.save);
+            syncPrefButtons();
+            if (!mapModal.classList.contains('hidden')) renderWorldsMap();
+          }
+        } catch (_e) {
+          // Keep current state silently if offline
+        }
       }
     });
 
