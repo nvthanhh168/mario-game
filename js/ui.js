@@ -25,6 +25,7 @@
     const canvas = document.getElementById('game-canvas');
     const elHearts = document.getElementById('hud-hearts');
     const elCoins = document.getElementById('hud-coins');
+    const elScore = document.getElementById('hud-score');
     const elStage = document.getElementById('hud-stage');
     const elCombo = document.getElementById('hud-combo');
     const elWpm = document.getElementById('hud-wpm');
@@ -52,8 +53,28 @@
     const btnSpeakWord = document.getElementById('btn-speak-word');
     const btnOpenMap = document.getElementById('btn-open-map');
     const btnOpenWordbook = document.getElementById('btn-open-wordbook');
+    const btnOpenLeaderboard = document.getElementById('btn-open-leaderboard');
+    const btnAccount = document.getElementById('btn-account');
+    const hudAccountName = document.getElementById('hud-account-name');
+    const hudSyncDot = document.getElementById('hud-sync-dot');
+    const btnMobileIme = document.getElementById('btn-mobile-ime');
 
     // Modals
+    const authModal = document.getElementById('auth-modal');
+    const tabRegister = document.getElementById('tab-register');
+    const tabLogin = document.getElementById('tab-login');
+    const authForm = document.getElementById('auth-form');
+    const authNickname = document.getElementById('auth-nickname');
+    const authPassword = document.getElementById('auth-password');
+    const authError = document.getElementById('auth-error');
+    const btnAuthSubmit = document.getElementById('btn-auth-submit');
+
+    const leaderboardModal = document.getElementById('leaderboard-modal');
+    const leaderboardList = document.getElementById('leaderboard-list');
+    const leaderboardTotal = document.getElementById('leaderboard-total-players');
+    const btnRefreshLeaderboard = document.getElementById('btn-refresh-leaderboard');
+    const btnCloseLeaderboard = document.getElementById('btn-close-leaderboard');
+
     const mapModal = document.getElementById('map-modal');
     const mapSummaryText = document.getElementById('map-summary-text');
     const worldsList = document.getElementById('worlds-list');
@@ -86,6 +107,7 @@
     const engine = new MarioGame.GameEngine(canvas, {
       onHudUpdate(hud) {
         elHearts.textContent = '❤️'.repeat(Math.max(0, hud.hearts)) + '🤍'.repeat(Math.max(0, 3 - hud.hearts));
+        if (elScore) elScore.textContent = (hud.score || 0).toLocaleString('vi-VN');
         elCoins.textContent = hud.coins;
         elStage.textContent = hud.stageTitle.split(':')[0];
         elCombo.textContent = hud.fever ? `🔥 x2 (${hud.combo})` : `⚡ ${hud.combo}`;
@@ -126,6 +148,12 @@
 
       onStageComplete(summary) {
         showResultModal(summary);
+      },
+
+      onSaveChanged(save, immediate) {
+        if (MarioGame.Cloud) {
+          MarioGame.Cloud.scheduleSync(save, immediate);
+        }
       }
     });
 
@@ -148,9 +176,17 @@
               btn.classList.add('home-key');
             }
           }
-          btn.addEventListener('click', () => {
+          btn.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            e.preventDefault();
             btn.blur();
             engine.handleCharInput(keyChar);
+          });
+          btn.addEventListener('click', (e) => {
+            if (e.detail === 0) {
+              btn.blur();
+              engine.handleCharInput(keyChar);
+            }
           });
           keyButtons[keyChar] = btn;
           rowEl.appendChild(btn);
@@ -390,10 +426,171 @@
 
     function isAnyModalOpen() {
       return (
+        !authModal.classList.contains('hidden') ||
+        !leaderboardModal.classList.contains('hidden') ||
         !mapModal.classList.contains('hidden') ||
         !resultModal.classList.contains('hidden') ||
         !wordbookModal.classList.contains('hidden')
       );
+    }
+
+    let authMode = 'register';
+    let accountBannerEl = null;
+
+    function updateAccountHud() {
+      const user = MarioGame.Cloud ? MarioGame.Cloud.getUser() : null;
+      if (user) {
+        hudAccountName.textContent = `👤 ${user.nickname}`;
+        btnAccount.classList.remove('hidden');
+      } else {
+        hudAccountName.textContent = '👤 Khách';
+        btnAccount.classList.add('hidden');
+      }
+    }
+
+    if (MarioGame.Cloud) {
+      MarioGame.Cloud.onStatusChange((state) => {
+        if (!hudSyncDot) return;
+        if (state === 'syncing' || state === 'pending') {
+          hudSyncDot.textContent = '⏳';
+          hudSyncDot.title = 'Đang đồng bộ tiến độ lên cloud...';
+        } else if (state === 'synced') {
+          hudSyncDot.textContent = '☁️';
+          hudSyncDot.title = 'Đã đồng bộ trên mọi thiết bị';
+        } else if (state === 'offline') {
+          hudSyncDot.textContent = '📴';
+          hudSyncDot.title = 'Tạm lưu trên máy (chưa đồng bộ)';
+        }
+      });
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === 'register';
+      tabRegister.classList.toggle('is-active', isReg);
+      tabRegister.classList.toggle('gold', isReg);
+      tabLogin.classList.toggle('is-active', !isReg);
+      tabLogin.classList.toggle('gold', !isReg);
+      tabRegister.setAttribute('aria-selected', isReg ? 'true' : 'false');
+      tabLogin.setAttribute('aria-selected', !isReg ? 'true' : 'false');
+      authPassword.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+      btnAuthSubmit.textContent = isReg ? '🚀 Tạo Tài Khoản & Vào Chơi!' : '🔑 Đăng Nhập & Đồng Bộ!';
+      authError.classList.add('hidden');
+    }
+
+    function openAuthModal(defaultMode = 'register') {
+      engine.setPaused(true);
+      setAuthMode(defaultMode);
+
+      const user = MarioGame.Cloud ? MarioGame.Cloud.getUser() : null;
+      if (!accountBannerEl) {
+        accountBannerEl = document.createElement('div');
+        accountBannerEl.className = 'auth-active-banner hidden';
+        const card = authModal.querySelector('.auth-card');
+        if (card) card.insertBefore(accountBannerEl, card.querySelector('.auth-tabs'));
+      }
+
+      if (user) {
+        accountBannerEl.classList.remove('hidden');
+        accountBannerEl.innerHTML = `
+          <div>Đang đăng nhập: <strong>👤 ${user.nickname}</strong></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-arcade btn-sm green" id="btn-auth-resume">▶ Tiếp tục chơi</button>
+            <button type="button" class="btn-arcade btn-sm" id="btn-auth-logout">🚪 Đăng xuất</button>
+          </div>
+        `;
+        accountBannerEl.querySelector('#btn-auth-resume').onclick = () => {
+          authModal.classList.add('hidden');
+          engine.setPaused(false);
+        };
+        accountBannerEl.querySelector('#btn-auth-logout').onclick = async () => {
+          await MarioGame.Cloud.logout();
+          updateAccountHud();
+          engine.setAccount('guest', null);
+          engine.startStage(0, true);
+          syncPrefButtons();
+          openAuthModal('login');
+        };
+      } else {
+        accountBannerEl.classList.add('hidden');
+      }
+
+      authModal.classList.remove('hidden');
+      setTimeout(() => authNickname.focus(), 60);
+    }
+
+    async function handleAuthSuccess(payload, openMapAfter = true) {
+      updateAccountHud();
+      engine.setAccount(payload.user.key, payload.save);
+      if (MarioGame.Cloud && MarioGame.Cloud.isServerMode) {
+        MarioGame.Cloud.scheduleSync(engine.save, true);
+      }
+      syncPrefButtons();
+      engine.startStage(engine.save.unlockedIndex || 0, true);
+      authPassword.value = '';
+      authModal.classList.add('hidden');
+      if (openMapAfter) {
+        openMapModal();
+      } else {
+        engine.setPaused(false);
+      }
+    }
+
+    async function openLeaderboardModal() {
+      engine.setPaused(true);
+      leaderboardModal.classList.remove('hidden');
+      leaderboardList.innerHTML = '<p style="text-align:center;font-weight:700;padding:18px;">⏳ Đang tải Bảng Xếp Hạng...</p>';
+      leaderboardTotal.textContent = 'Đang tải...';
+
+      try {
+        const data = await MarioGame.Cloud.fetchLeaderboard();
+        if (data.offlineLocal) {
+          leaderboardTotal.textContent = 'Chế độ Offline';
+          leaderboardList.innerHTML = '<p style="text-align:center;font-weight:700;color:#475470;padding:16px;">Hãy mở game qua đường dẫn web Vercel để đồng bộ Bảng Xếp Hạng cùng các bé khác nhé!</p>';
+          return;
+        }
+        leaderboardTotal.textContent = `${data.totalPlayers || 0} bé tham gia`;
+        renderLeaderboardRows(data.entries || []);
+      } catch (err) {
+        leaderboardTotal.textContent = 'Lỗi tải dữ liệu';
+        leaderboardList.innerHTML = `<p style="text-align:center;font-weight:700;color:#b91c2b;padding:16px;">${err.message}</p>`;
+      }
+    }
+
+    function renderLeaderboardRows(entries) {
+      leaderboardList.innerHTML = '';
+      if (!entries.length) {
+        leaderboardList.innerHTML = '<p style="text-align:center;font-weight:700;color:#475470;padding:16px;">Chưa có dữ liệu xếp hạng. Hãy chơi màn đầu tiên để lên bảng vàng!</p>';
+        return;
+      }
+
+      entries.forEach((entry) => {
+        const row = document.createElement('div');
+        row.className = `lb-row${entry.isMe ? ' is-me' : ''}`;
+        const medal = entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`;
+        row.innerHTML = `
+          <div class="lb-left">
+            <span class="lb-rank">${medal}</span>
+            <div class="lb-name-col">
+              <div class="lb-name">${escapeHtml(entry.nickname)} ${entry.isMe ? '<span class="lb-me-badge">Bạn</span>' : ''}</div>
+              <div class="lb-sub">${entry.masteredCount} từ ✅ • ${entry.stagesCleared} màn • ${entry.totalStars} ⭐ • ${entry.bestWpm} WPM</div>
+            </div>
+          </div>
+          <div class="lb-right">
+            <div class="lb-words">${(entry.totalScore || 0).toLocaleString('vi-VN')} điểm 🏆</div>
+            <div class="lb-coins">🪙 ${entry.totalCoins} xu</div>
+          </div>
+        `;
+        leaderboardList.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function openMapModal() {
@@ -523,6 +720,8 @@
       const heroTitle = document.getElementById('result-title');
       const heroDesc = document.getElementById('result-desc');
       const heroStars = document.getElementById('result-stars');
+      const resScore = document.getElementById('res-score');
+      const resScoreLbl = document.getElementById('res-score-lbl');
       const resWpm = document.getElementById('res-wpm');
       const resAcc = document.getElementById('res-acc');
       const resCoins = document.getElementById('res-coins');
@@ -550,6 +749,12 @@
         heroStars.textContent = '🍄🍄🍄';
       }
 
+      if (resScore) resScore.textContent = (summary.score || 0).toLocaleString('vi-VN');
+      if (resScoreLbl) {
+        resScoreLbl.textContent = summary.isNewBestScore
+          ? 'Kỷ lục mới! 🔥'
+          : `Điểm màn 🏆 (Kỷ lục: ${(summary.bestStageScore || summary.score || 0).toLocaleString('vi-VN')})`;
+      }
       resWpm.textContent = summary.wpm;
       resAcc.textContent = `${summary.accuracy}%`;
       resCoins.textContent = summary.coins;
@@ -778,6 +983,70 @@
       openWordbook('tier1');
     });
 
+    if (btnOpenLeaderboard) {
+      btnOpenLeaderboard.addEventListener('click', () => {
+        btnOpenLeaderboard.blur();
+        openLeaderboardModal();
+      });
+    }
+
+    if (btnRefreshLeaderboard) {
+      btnRefreshLeaderboard.addEventListener('click', () => {
+        btnRefreshLeaderboard.blur();
+        openLeaderboardModal();
+      });
+    }
+
+    if (btnCloseLeaderboard) {
+      btnCloseLeaderboard.addEventListener('click', () => {
+        btnCloseLeaderboard.blur();
+        leaderboardModal.classList.add('hidden');
+        engine.setPaused(false);
+      });
+    }
+
+    if (btnAccount) {
+      btnAccount.addEventListener('click', () => {
+        btnAccount.blur();
+        openAuthModal('login');
+      });
+    }
+
+    tabRegister.addEventListener('click', () => setAuthMode('register'));
+    tabLogin.addEventListener('click', () => setAuthMode('login'));
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const nick = authNickname.value.trim();
+      const pw = authPassword.value;
+      authError.classList.add('hidden');
+      btnAuthSubmit.disabled = true;
+      const oldLabel = btnAuthSubmit.textContent;
+      btnAuthSubmit.textContent = '⏳ Đang xử lý...';
+
+      try {
+        const res = authMode === 'register'
+          ? await MarioGame.Cloud.register(nick, pw)
+          : await MarioGame.Cloud.login(nick, pw);
+        await handleAuthSuccess(res, true);
+      } catch (err) {
+        authError.textContent = err.message || 'Có lỗi xảy ra, vui lòng thử lại.';
+        authError.classList.remove('hidden');
+      } finally {
+        btnAuthSubmit.disabled = false;
+        btnAuthSubmit.textContent = oldLabel;
+      }
+    });
+
+    global.addEventListener('pagehide', () => {
+      if (MarioGame.Cloud) MarioGame.Cloud.flushOnExit(engine.save);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && MarioGame.Cloud) {
+        MarioGame.Cloud.flushOnExit(engine.save);
+      }
+    });
+
     btnCloseWordbook.addEventListener('click', () => {
       btnCloseWordbook.blur();
       wordbookModal.classList.add('hidden');
@@ -799,9 +1068,14 @@
     // Global Physical Keyboard Handler
     global.addEventListener('keydown', (e) => {
       if (isAnyModalOpen()) {
-        if (e.key === 'Escape' && resultModal.classList.contains('hidden')) {
+        if (
+          e.key === 'Escape' &&
+          resultModal.classList.contains('hidden') &&
+          authModal.classList.contains('hidden')
+        ) {
           mapModal.classList.add('hidden');
           wordbookModal.classList.add('hidden');
+          leaderboardModal.classList.add('hidden');
           engine.setPaused(false);
         }
         return;
@@ -820,11 +1094,16 @@
       }
     });
 
-    // Mobile virtual keyboard fallback when clicking tiles
+    // Mobile virtual keyboard fallback when clicking tiles or mobile keyboard button
     const mobileInput = document.getElementById('mobile-type-input');
-    elTiles.addEventListener('click', () => {
-      mobileInput.focus();
-    });
+    const focusMobileInput = () => mobileInput.focus();
+    elTiles.addEventListener('click', focusMobileInput);
+    if (btnMobileIme) {
+      btnMobileIme.addEventListener('click', () => {
+        btnMobileIme.blur();
+        focusMobileInput();
+      });
+    }
     mobileInput.addEventListener('input', (e) => {
       const val = e.target.value;
       if (val) {
@@ -834,13 +1113,29 @@
       }
     });
 
-    // Initialize UI
+    // Initialize UI & Session Check
     renderKeyboard();
     syncPrefButtons();
+    updateAccountHud();
+    engine.startStage(0, true);
+    engine.setPaused(true);
 
-    // Start stage silently in background and show World Map welcome screen
-    engine.startStage(engine.save.unlockedIndex || 0, true);
-    openMapModal();
+    (async () => {
+      if (!MarioGame.Cloud || !MarioGame.Cloud.isServerMode) {
+        openMapModal();
+        return;
+      }
+      try {
+        const sessionData = await MarioGame.Cloud.checkSession();
+        if (sessionData && sessionData.authenticated && sessionData.user) {
+          await handleAuthSuccess(sessionData, true);
+        } else {
+          openAuthModal('register');
+        }
+      } catch (_err) {
+        openAuthModal('login');
+      }
+    })();
   }
 
   document.addEventListener('DOMContentLoaded', initApp);

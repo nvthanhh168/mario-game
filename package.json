@@ -1,0 +1,11 @@
+{
+  "name": "mario-game",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mario Game - Web English typing game with synced player accounts & leaderboard",
+  "dependencies": {
+    "@vercel/blob": "^2.3.0",
+    "@vercel/functions": "^3.11.4"
+  }
+}

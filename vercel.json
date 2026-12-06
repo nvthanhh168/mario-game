@@ -1,8 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "version": 2,
   "cleanUrls": true,
   "trailingSlash": false,
+  "functions": {
+    "api/**/*.js": {
+      "excludeFiles": "{css,js,index.html,README.md}"
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",

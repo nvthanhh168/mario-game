@@ -5,6 +5,10 @@ desktop.ini
 .vscode/
 .idea/
 
+# Dependencies & Env
+node_modules/
+.env*
+
 # Vercel local directory
 .vercel
 

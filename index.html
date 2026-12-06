@@ -26,6 +26,7 @@
       <div class="hud-stats">
         <div class="stat-pill hearts" id="hud-hearts" title="Mạng của Mario">❤️❤️❤️</div>
         <div class="stat-pill stage" id="hud-stage">Màn 1-1</div>
+        <div class="stat-pill score" title="Điểm thi đấu theo tốc độ &amp; độ chính xác">🏆 <span id="hud-score">0</span></div>
         <div class="stat-pill coins">🪙 <span id="hud-coins">0</span></div>
         <div class="stat-pill combo" id="hud-combo">⚡ 0</div>
         <div class="stat-pill" id="hud-wpm">0 WPM</div>
@@ -36,7 +37,12 @@
         <button type="button" class="btn-arcade" id="btn-sfx" title="Bật/Tắt âm thanh hiệu ứng">🔊 SFX</button>
         <button type="button" class="btn-arcade" id="btn-voice" title="Bật/Tắt tự động đọc từ tiếng Anh">🗣️ Giọng Mỹ</button>
         <button type="button" class="btn-arcade gold" id="btn-open-wordbook">📖 Từ Điển</button>
+        <button type="button" class="btn-arcade green" id="btn-open-leaderboard">🏆 Xếp Hạng</button>
         <button type="button" class="btn-arcade primary" id="btn-open-map">🗺️ Chọn Màn</button>
+        <button type="button" class="btn-arcade account-pill hidden" id="btn-account" title="Tài khoản đang chơi • Bấm để đổi tài khoản / đăng xuất">
+          <span id="hud-account-name">👤 Khách</span>
+          <span class="sync-dot" id="hud-sync-dot" title="Trạng thái đồng bộ">☁️</span>
+        </button>
       </div>
     </header>
 
@@ -77,6 +83,7 @@
           <button type="button" class="btn-arcade icon-only gold" id="btn-speak-word" title="Nghe lại phát âm từ tiếng Anh">🔊</button>
           <button type="button" class="btn-arcade" id="btn-meaning-toggle">👁️ Hiện Nghĩa</button>
           <button type="button" class="btn-arcade" id="btn-kb-toggle">⌨️ Ẩn Phím</button>
+          <button type="button" class="btn-arcade mobile-kb-btn" id="btn-mobile-ime" title="Mở bàn phím điện thoại">📱 Phím ĐT</button>
         </div>
       </div>
 
@@ -141,6 +148,10 @@
       </div>
 
       <div class="result-metrics">
+        <div class="metric-box highlight-score">
+          <div class="metric-val" id="res-score">0</div>
+          <div class="metric-lbl" id="res-score-lbl">Điểm màn 🏆</div>
+        </div>
         <div class="metric-box">
           <div class="metric-val" id="res-wpm">0</div>
           <div class="metric-lbl">Tốc độ (WPM)</div>
@@ -172,6 +183,60 @@
     </div>
   </div>
 
+  <!-- Player Account Auth Gate Modal -->
+  <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card auth-card">
+      <div class="auth-hero">
+        <div class="brand-cap" style="margin:0 auto 8px;width:48px;height:48px;font-size:24px;">M</div>
+        <h2 class="modal-title" id="auth-modal-title" style="justify-content:center;">🎮 Tài Khoản Thành Viên</h2>
+        <p style="font-size:13.5px;font-weight:700;color:#475470;margin-top:4px;">
+          Chỉ cần <strong>Nickname &amp; Mật khẩu</strong> — đồng bộ điểm số mọi thiết bị &amp; đua top Bảng Xếp Hạng!
+        </p>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="btn-arcade gold auth-tab is-active" id="tab-register" role="tab" aria-selected="true">✨ Đăng Ký Mới</button>
+        <button type="button" class="btn-arcade auth-tab" id="tab-login" role="tab" aria-selected="false">🔑 Đăng Nhập</button>
+      </div>
+
+      <form id="auth-form" class="auth-form">
+        <label class="auth-field">
+          <span>👤 Nickname của bé</span>
+          <input type="text" id="auth-nickname" name="nickname" minlength="2" maxlength="20" required autocomplete="username" placeholder="Ví dụ: BeAn, MarioPro, Bo2018..." />
+        </label>
+
+        <label class="auth-field">
+          <span>🔒 Mật khẩu (tối thiểu 4 ký tự)</span>
+          <input type="password" id="auth-password" name="password" minlength="4" maxlength="64" required autocomplete="new-password" placeholder="Nhập mật khẩu dễ nhớ..." />
+        </label>
+
+        <div class="auth-error hidden" id="auth-error" role="alert"></div>
+
+        <button type="submit" class="btn-arcade green auth-submit" id="btn-auth-submit">🚀 Tạo Tài Khoản &amp; Vào Chơi!</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div class="modal-backdrop hidden" id="leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title" id="leaderboard-title">🏆 Bảng Xếp Hạng Các Bé</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-arcade gold" id="btn-refresh-leaderboard">🔄 Cập Nhật</button>
+          <button type="button" class="btn-arcade" id="btn-close-leaderboard">✖ Đóng</button>
+        </div>
+      </div>
+
+      <div class="toggle-row" id="leaderboard-my-summary">
+        <span>🏅 Xếp theo: <strong>Tổng Điểm 🏆 → Số từ thuộc → Sao ⭐ → WPM</strong></span>
+        <span id="leaderboard-total-players" style="color:#1d4ed8;">Đang tải...</span>
+      </div>
+
+      <div class="leaderboard-list" id="leaderboard-list"></div>
+    </div>
+  </div>
+
   <!-- Wordbook Modal -->
   <div class="modal-backdrop hidden" id="wordbook-modal" role="dialog" aria-modal="true" aria-labelledby="wordbook-title">
     <div class="modal-card">
@@ -199,6 +264,7 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/sprites.js"></script>
   <script defer src="js/engine.js"></script>
+  <script defer src="js/account.js"></script>
   <script defer src="js/ui.js"></script>
 </body>
 </html>

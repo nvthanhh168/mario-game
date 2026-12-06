@@ -6,13 +6,14 @@
 
   const MarioGame = (global.MarioGame = global.MarioGame || {});
 
-  const STORAGE_KEY = 'mario_game_typing_save_v1';
+  const STORAGE_PREFIX = 'mario_game_typing_save_v1';
 
   const DEFAULT_SAVE = {
     unlockedIndex: 0,
     unlockAll: false,
     stars: {},
     bestWpm: {},
+    bestScore: {},
     totalCoins: 0,
     masteredWords: [],
     prefs: {
@@ -23,6 +24,42 @@
       showKeyboard: true
     }
   };
+
+  function cloneDefaultSave() {
+    return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+  }
+
+  function mergeSaveObjects(a, b) {
+    const first = a || cloneDefaultSave();
+    const second = b || cloneDefaultSave();
+    const stars = { ...(first.stars || {}) };
+    Object.entries(second.stars || {}).forEach(([k, v]) => {
+      stars[k] = Math.max(stars[k] || 0, Number(v) || 0);
+    });
+    const bestWpm = { ...(first.bestWpm || {}) };
+    Object.entries(second.bestWpm || {}).forEach(([k, v]) => {
+      bestWpm[k] = Math.max(bestWpm[k] || 0, Number(v) || 0);
+    });
+    const bestScore = { ...(first.bestScore || {}) };
+    Object.entries(second.bestScore || {}).forEach(([k, v]) => {
+      bestScore[k] = Math.max(bestScore[k] || 0, Number(v) || 0);
+    });
+    const wordSet = new Set([...(first.masteredWords || []), ...(second.masteredWords || [])]);
+    return {
+      unlockedIndex: Math.max(first.unlockedIndex || 0, second.unlockedIndex || 0),
+      unlockAll: Boolean(second.unlockAll || first.unlockAll),
+      stars,
+      bestWpm,
+      bestScore,
+      totalCoins: Math.max(first.totalCoins || 0, second.totalCoins || 0),
+      masteredWords: Array.from(wordSet),
+      prefs: {
+        ...DEFAULT_SAVE.prefs,
+        ...(first.prefs || {}),
+        ...(second.prefs || {})
+      }
+    };
+  }
 
   function shuffleArray(arr) {
     const copy = arr.slice();
@@ -38,8 +75,9 @@
       this.canvas = canvas;
       this.ctx = canvas.getContext('2d');
       this.cb = callbacks || {};
+      this.accountKey = 'guest';
 
-      this.save = this.loadSave();
+      this.save = this.loadSave('guest');
       MarioGame.Audio.sfxEnabled = this.save.prefs.sfx;
       MarioGame.Audio.voiceEnabled = this.save.prefs.voice;
       MarioGame.Audio.voiceMode = this.save.prefs.voiceMode || 'native';
@@ -76,11 +114,15 @@
       this.typedLen = 0;
       this.hearts = 3;
       this.coins = 0;
+      this.stageScore = 0;
+      this.wordMistakes = 0;
       this.combo = 0;
       this.maxCombo = 0;
       this.correctKeystrokes = 0;
       this.totalKeystrokes = 0;
       this.startTimeMs = 0;
+      this.wordStartTimeMs = 0;
+      this.pauseStartMs = 0;
       this.wordsLearned = [];
       this.toastTimer = 0;
       this.stageCompleteTimer = 0;
@@ -89,24 +131,45 @@
       this.groundY = 290;
     }
 
-    loadSave() {
+    getStorageKey(accountKey) {
+      return `${STORAGE_PREFIX}_${accountKey || this.accountKey || 'guest'}`;
+    }
+
+    loadSave(accountKey) {
       try {
-        const raw = global.localStorage.getItem(STORAGE_KEY);
-        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+        const raw = global.localStorage.getItem(this.getStorageKey(accountKey));
+        if (!raw) return cloneDefaultSave();
         const parsed = JSON.parse(raw);
         return {
-          ...JSON.parse(JSON.stringify(DEFAULT_SAVE)),
+          ...cloneDefaultSave(),
           ...parsed,
           prefs: { ...DEFAULT_SAVE.prefs, ...(parsed.prefs || {}) }
         };
       } catch (_e) {
-        return JSON.parse(JSON.stringify(DEFAULT_SAVE));
+        return cloneDefaultSave();
       }
     }
 
-    persistSave() {
+    persistSave(immediate = false) {
       try {
-        global.localStorage.setItem(STORAGE_KEY, JSON.stringify(this.save));
+        global.localStorage.setItem(this.getStorageKey(), JSON.stringify(this.save));
+      } catch (_e) {
+        // Ignore storage quota issues
+      }
+      if (this.cb.onSaveChanged) {
+        this.cb.onSaveChanged(this.save, immediate);
+      }
+    }
+
+    setAccount(accountKey, remoteSave) {
+      this.accountKey = accountKey || 'guest';
+      const localSave = this.loadSave(this.accountKey);
+      this.save = remoteSave ? mergeSaveObjects(localSave, remoteSave) : localSave;
+      MarioGame.Audio.sfxEnabled = this.save.prefs.sfx;
+      MarioGame.Audio.voiceEnabled = this.save.prefs.voice;
+      MarioGame.Audio.voiceMode = this.save.prefs.voiceMode || 'native';
+      try {
+        global.localStorage.setItem(this.getStorageKey(), JSON.stringify(this.save));
       } catch (_e) {
         // Ignore storage quota issues
       }
@@ -168,6 +231,8 @@
       this.typedLen = 0;
       this.hearts = 3;
       this.coins = 0;
+      this.stageScore = 0;
+      this.wordMistakes = 0;
       this.combo = 0;
       this.maxCombo = 0;
       this.correctKeystrokes = 0;
@@ -177,6 +242,7 @@
       this.scrollX = 0;
       this.stageCompleteTimer = 0;
       this.paused = false;
+      this.pauseStartMs = 0;
       this.state = 'playing';
 
       this.groundY = this.canvas.height - 54;
@@ -197,7 +263,9 @@
         hasPrincess: stage.hasPrincess
       };
 
-      this.startTimeMs = performance.now();
+      const now = performance.now();
+      this.startTimeMs = now;
+      this.wordStartTimeMs = now;
       this.announceCurrentWord(silent);
       // Preload first 2 words in background for zero-lag native US audio
       if (this.encounters[0] && this.encounters[0].vocab) {
@@ -222,6 +290,8 @@
 
     announceCurrentWord(silent = false) {
       const enc = this.getCurrentEncounter();
+      this.wordMistakes = 0;
+      this.wordStartTimeMs = performance.now();
       if (!silent && enc && enc.vocab) {
         MarioGame.Audio.speakWord(enc.vocab.word);
       }
@@ -235,8 +305,19 @@
     }
 
     setPaused(val) {
-      if (this.paused && !val && this.totalKeystrokes === 0) {
-        this.startTimeMs = performance.now();
+      const now = performance.now();
+      if (val && !this.paused) {
+        this.pauseStartMs = now;
+      } else if (!val && this.paused) {
+        if (this.totalKeystrokes === 0) {
+          this.startTimeMs = now;
+          this.wordStartTimeMs = now;
+        } else if (this.pauseStartMs > 0) {
+          const pausedDuration = Math.max(0, now - this.pauseStartMs);
+          this.startTimeMs += pausedDuration;
+          this.wordStartTimeMs += pausedDuration;
+        }
+        this.pauseStartMs = 0;
       }
       this.paused = val;
     }
@@ -271,6 +352,9 @@
         }
       } else {
         this.combo = 0;
+        this.wordMistakes += 1;
+        this.stageScore = Math.max(0, this.stageScore - 15);
+        this.spawnFloatingText(this.mario.x + 20, this.groundY - 78, '-15 điểm', '#fda4af');
         MarioGame.Audio.playWrong();
         if (this.cb.onKeyFeedback) {
           this.cb.onKeyFeedback(upper, false);
@@ -283,8 +367,23 @@
     }
 
     completeCurrentWord(enc) {
+      const now = performance.now();
+      const charLen = Math.max(1, (enc.vocab.word || '').length);
+      const wordSec = Math.max(0.25, (now - (this.wordStartTimeMs || now)) / 1000);
+      const cps = charLen / wordSec;
+
       this.combo += 1;
       if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+
+      // Speed + accuracy + streak scoring to differentiate fast, accurate players
+      const basePts = 40 + charLen * 10;
+      const speedPts = Math.round(Math.max(0, Math.min(110, cps * 28)));
+      const cleanPts = this.wordMistakes === 0 ? 25 : 0;
+      const streakPts = this.wordMistakes === 0 ? Math.min(10, this.combo - 1) * 10 : 0;
+      const wordPoints = basePts + speedPts + cleanPts + streakPts;
+      this.stageScore += wordPoints;
+
+      const speedTag = cps >= 3.0 ? '⚡ Siêu nhanh!' : cps >= 1.9 ? '🔥 Nhanh!' : cps < 1.1 ? '🐢 Chậm' : '';
 
       const fever = this.combo >= 5;
       const coinBonus = fever ? 20 : 10;
@@ -299,6 +398,7 @@
       if (!this.save.masteredWords.includes(wordText)) {
         this.save.masteredWords.push(wordText);
       }
+      this.persistSave(false);
 
       // Trigger Mario action animation & SFX
       this.mario.vy = -440;
@@ -322,22 +422,24 @@
         }
         // Boss defeated!
         enc.defeated = true;
+        this.stageScore += 80;
         this.spawnBurst(enc.x, this.groundY - 45, '💥', 12);
-        this.showToast('⚡ Đã hạ gục Boss! Tiến vào Lâu Đài!');
+        this.showToast(`⚡ Hạ gục Boss! +${wordPoints + 80} điểm!`);
       } else {
         enc.defeated = true;
+        const label = speedTag ? `+${wordPoints}đ ${speedTag}` : `+${wordPoints}đ • +${coinBonus}🪙`;
         if (enc.type === 'coin' || enc.type === 'jump') {
           MarioGame.Audio.playCoin();
           this.spawnBurst(enc.x, this.groundY - 100, '🪙', 6);
-          this.spawnFloatingText(enc.x, this.groundY - 125, `+${coinBonus}🪙`, '#fde047');
+          this.spawnFloatingText(enc.x, this.groundY - 125, label, '#fde047');
         } else if (enc.type === 'leap') {
           MarioGame.Audio.playJump();
           this.spawnBurst(enc.x, this.groundY - 60, '✨', 6);
-          this.spawnFloatingText(enc.x, this.groundY - 95, `Nhảy qua! +${coinBonus}🪙`, '#86efac');
+          this.spawnFloatingText(enc.x, this.groundY - 95, label, '#86efac');
         } else {
           MarioGame.Audio.playStomp();
           this.spawnBurst(enc.x, this.groundY - 30, '⭐', 7);
-          this.spawnFloatingText(enc.x, this.groundY - 75, `Hạ quái! +${coinBonus}🪙`, '#fde047');
+          this.spawnFloatingText(enc.x, this.groundY - 75, label, '#fde047');
         }
       }
 
@@ -421,6 +523,7 @@
       this.cb.onHudUpdate({
         hearts: this.hearts,
         coins: this.coins,
+        score: this.stageScore,
         combo: this.combo,
         fever: this.combo >= 5,
         wpm: this.getWpm(),
@@ -478,13 +581,14 @@
             this.mario.runFrame += dt * 11;
 
             if (enc.x <= this.mario.x + 28 && this.mario.hurtTimer <= 0) {
-              // Gentle bump: lose 1 heart and push enemy back so kid can finish typing
+              // Gentle bump: lose 1 heart, deduct 40 score points, and push enemy back
               this.hearts -= 1;
               this.combo = 0;
+              this.stageScore = Math.max(0, this.stageScore - 40);
               this.mario.hurtTimer = 1.4;
               enc.x = 430;
               MarioGame.Audio.playHurt();
-              this.spawnFloatingText(this.mario.x, this.groundY - 70, 'Á! Cẩn thận!', '#fda4af');
+              this.spawnFloatingText(this.mario.x, this.groundY - 70, 'Á! -40 điểm!', '#fda4af');
               this.notifyHUD();
 
               if (this.hearts <= 0) {
@@ -565,10 +669,23 @@
       const prevWpm = this.save.bestWpm[stage.id] || 0;
       if (wpm > prevWpm) this.save.bestWpm[stage.id] = wpm;
 
+      // Speed + accuracy + remaining hearts end-of-stage bonus
+      const accBonus = Math.round(acc * 2);
+      const heartBonus = Math.max(0, this.hearts) * 60;
+      const wpmBonus = Math.min(350, wpm * 6);
+      const finalScore = Math.max(0, this.stageScore + accBonus + heartBonus + wpmBonus);
+      this.stageScore = finalScore;
+
+      this.save.bestScore = this.save.bestScore || {};
+      const prevBestScore = this.save.bestScore[stage.id] || 0;
+      const isNewBestScore = finalScore > prevBestScore;
+      if (isNewBestScore) this.save.bestScore[stage.id] = finalScore;
+
       if (this.currentStageIdx + 1 > this.save.unlockedIndex) {
         this.save.unlockedIndex = Math.min(this.stages.length - 1, this.currentStageIdx + 1);
       }
-      this.persistSave();
+      this.notifyHUD();
+      this.persistSave(true);
 
       if (stage.hasPrincess) {
         MarioGame.Audio.playRescue();
@@ -579,6 +696,8 @@
         this.spawnBurst(this.mario.x, this.groundY - 60, '⭐', 10);
       }
 
+      const totalScore = Object.values(this.save.bestScore).reduce((sum, v) => sum + (v || 0), 0);
+
       if (this.cb.onStageComplete) {
         setTimeout(() => {
           this.cb.onStageComplete({
@@ -587,6 +706,10 @@
             stars,
             wpm,
             accuracy: acc,
+            score: finalScore,
+            bestStageScore: this.save.bestScore[stage.id] || finalScore,
+            isNewBestScore,
+            totalScore,
             coins: this.coins,
             maxCombo: this.maxCombo,
             wordsLearned: this.wordsLearned,
@@ -598,7 +721,7 @@
 
     finishGameOver() {
       this.state = 'gameover';
-      this.persistSave();
+      this.persistSave(true);
       const stage = this.stages[this.currentStageIdx];
       if (this.cb.onStageComplete) {
         this.cb.onStageComplete({
@@ -607,6 +730,9 @@
           stars: 0,
           wpm: this.getWpm(),
           accuracy: this.getAccuracy(),
+          score: this.stageScore,
+          bestStageScore: (this.save.bestScore && this.save.bestScore[stage.id]) || 0,
+          isNewBestScore: false,
           coins: this.coins,
           maxCombo: this.maxCombo,
           wordsLearned: this.wordsLearned,

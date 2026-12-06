@@ -139,6 +139,11 @@ button {
   color: #92400e;
 }
 
+.stat-pill.score {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
 .stat-pill.stage {
   background: #dbeafe;
   color: #1e40af;
@@ -650,8 +655,9 @@ button {
   inset: 0;
   background: rgba(15, 23, 42, 0.72);
   backdrop-filter: blur(4px);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 16px;
   z-index: 50;
 }
@@ -661,9 +667,11 @@ button {
 }
 
 .modal-card {
-  width: min(860px, 100%);
+  width: 100%;
+  max-width: 860px;
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--cream);
   border: 4px solid var(--ink);
   border-radius: 24px;
@@ -866,6 +874,12 @@ button {
   box-shadow: 0 3px 0 #cbd5e1;
 }
 
+.metric-box.highlight-score {
+  background: #fef9c3;
+  border-color: var(--mario-blue);
+  box-shadow: 0 3px 0 var(--mario-blue);
+}
+
 .metric-val {
   font-family: 'Fredoka', sans-serif;
   font-size: 24px;
@@ -1056,26 +1070,301 @@ button {
   accent-color: var(--pipe-green);
 }
 
+/* Account Pill, Auth Gate & Leaderboard Styles */
+.hidden {
+  display: none !important;
+}
+
+.account-pill {
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.sync-dot {
+  font-size: 13px;
+}
+
+.mobile-kb-btn {
+  display: none;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.auth-card {
+  width: min(460px, 100%);
+  text-align: center;
+}
+
+.auth-hero p {
+  line-height: 1.45;
+}
+
+.auth-active-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--pipe-green-dark);
+  background: #f0fdf4;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.auth-tab.is-active {
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  outline: none;
+}
+
+.auth-field input:focus {
+  border-color: var(--mario-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+}
+
+.auth-error {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--mario-red-dark);
+  background: #ffe4e6;
+  color: var(--mario-red-dark);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.auth-submit {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 15px;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #cbd5e1;
+}
+
+.lb-row.is-me {
+  background: #fef9c3;
+  border-color: var(--mario-blue);
+  box-shadow: 0 3px 0 var(--mario-blue);
+}
+
+.lb-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lb-rank {
+  min-width: 34px;
+  text-align: center;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.lb-name {
+  font-size: 15px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lb-me-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mario-blue);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.lb-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.lb-right {
+  text-align: right;
+}
+
+.lb-words {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--pipe-green-dark);
+}
+
+.lb-coins {
+  font-size: 12px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.kb-key {
+  touch-action: manipulation;
+}
+
 @media (max-width: 720px) {
   .app-shell {
-    padding: 8px;
-    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    padding: 6px;
+    gap: 6px;
+    overflow-x: hidden;
+  }
+  .hud-bar,
+  .stage-card,
+  .typing-deck {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
   .hud-bar {
-    padding: 8px 10px;
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  .hud-stats {
+    gap: 4px;
+  }
+  .stat-pill {
+    font-size: 11px;
+    padding: 3px 7px;
+  }
+  .hud-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  .hud-actions .btn-arcade {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .stage-progress-bar {
+    width: calc(100% - 16px);
+    top: 6px;
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+  .mobile-kb-btn {
+    display: inline-flex;
+  }
+  .typing-deck {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  .word-mission-row {
+    gap: 8px;
+  }
+  .word-clue {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .word-controls {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .word-controls .btn-arcade {
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+  .example-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .example-body {
+    min-width: 0;
+    flex: 1 1 160px;
+  }
+  .example-vi-text {
+    padding-left: 0;
   }
   .letter-tile {
-    min-width: 34px;
-    height: 44px;
-    font-size: 20px;
+    min-width: 30px;
+    height: 38px;
+    font-size: 18px;
+  }
+  .kb-row {
+    gap: 3px;
   }
   .kb-key {
-    min-width: 26px;
-    height: 34px;
-    font-size: 12px;
-    padding: 0 4px;
+    flex: 1;
+    min-width: 0;
+    max-width: 38px;
+    height: 40px;
+    font-size: 12.5px;
+    padding: 0 2px;
   }
   .kb-key.space-key {
-    min-width: 130px;
+    flex: none;
+    min-width: 160px;
+    max-width: none;
+    height: 36px;
+  }
+  .modal-backdrop {
+    padding: 8px;
+  }
+  .modal-card {
+    padding: 14px;
+    gap: 12px;
+    border-width: 3px;
+    border-radius: 18px;
+  }
+  .modal-title {
+    font-size: 19px;
+  }
+  .auth-tabs .btn-arcade {
+    font-size: 12px;
+    padding: 8px 6px;
   }
 }
