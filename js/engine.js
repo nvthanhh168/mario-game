@@ -150,14 +150,14 @@
       }
     }
 
-    persistSave(immediate = false) {
+    persistSave(syncMode = 'debounced') {
       try {
         global.localStorage.setItem(this.getStorageKey(), JSON.stringify(this.save));
       } catch (_e) {
         // Ignore storage quota issues
       }
       if (this.cb.onSaveChanged) {
-        this.cb.onSaveChanged(this.save, immediate);
+        this.cb.onSaveChanged(this.save, syncMode);
       }
     }
 
@@ -398,7 +398,7 @@
       if (!this.save.masteredWords.includes(wordText)) {
         this.save.masteredWords.push(wordText);
       }
-      this.persistSave(false);
+      this.persistSave('word');
 
       // Trigger Mario action animation & SFX
       this.mario.vy = -440;
@@ -685,7 +685,7 @@
         this.save.unlockedIndex = Math.min(this.stages.length - 1, this.currentStageIdx + 1);
       }
       this.notifyHUD();
-      this.persistSave(true);
+      this.persistSave('immediate');
 
       if (stage.hasPrincess) {
         MarioGame.Audio.playRescue();
@@ -721,7 +721,7 @@
 
     finishGameOver() {
       this.state = 'gameover';
-      this.persistSave(true);
+      this.persistSave('immediate');
       const stage = this.stages[this.currentStageIdx];
       if (this.cb.onStageComplete) {
         this.cb.onStageComplete({

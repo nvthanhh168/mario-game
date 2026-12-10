@@ -68,6 +68,7 @@
     const authPassword = document.getElementById('auth-password');
     const authError = document.getElementById('auth-error');
     const btnAuthSubmit = document.getElementById('btn-auth-submit');
+    const btnAuthOffline = document.getElementById('btn-auth-offline');
 
     const leaderboardModal = document.getElementById('leaderboard-modal');
     const leaderboardList = document.getElementById('leaderboard-list');
@@ -150,9 +151,9 @@
         showResultModal(summary);
       },
 
-      onSaveChanged(save, immediate) {
+      onSaveChanged(save, syncMode) {
         if (MarioGame.Cloud) {
-          MarioGame.Cloud.scheduleSync(save, immediate);
+          MarioGame.Cloud.scheduleSync(save, syncMode);
         }
       }
     });
@@ -476,6 +477,7 @@
       authPassword.setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
       btnAuthSubmit.textContent = isReg ? '🚀 Tạo Tài Khoản & Vào Chơi!' : '🔑 Đăng Nhập & Đồng Bộ!';
       authError.classList.add('hidden');
+      if (btnAuthOffline) btnAuthOffline.classList.add('hidden');
     }
 
     function openAuthModal(defaultMode = 'register') {
@@ -521,9 +523,13 @@
 
     async function handleAuthSuccess(payload, openMapAfter = true) {
       updateAccountHud();
+      if (MarioGame.Cloud && payload.save) {
+        MarioGame.Cloud.markSyncedSave(payload.save);
+      }
       engine.setAccount(payload.user.key, payload.save);
       if (MarioGame.Cloud && MarioGame.Cloud.isServerMode) {
-        MarioGame.Cloud.scheduleSync(engine.save, true);
+        // Only writes to cloud if localStorage had unsynced progress merged in
+        MarioGame.Cloud.scheduleSync(engine.save, 'immediate');
       }
       syncPrefButtons();
       engine.startStage(engine.save.unlockedIndex || 0, true);
@@ -1015,11 +1021,45 @@
     tabRegister.addEventListener('click', () => setAuthMode('register'));
     tabLogin.addEventListener('click', () => setAuthMode('login'));
 
+    if (btnAuthOffline) {
+      btnAuthOffline.addEventListener('click', () => {
+        btnAuthOffline.blur();
+        const nick = authNickname.value.trim();
+        let displayLabel = 'Khách';
+        if (nick) {
+          const fallbackKey = nick
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/đ/g, 'd')
+            .replace(/Đ/g, 'D')
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 24);
+          if (fallbackKey.length >= 2) {
+            engine.setAccount(fallbackKey, null);
+            displayLabel = nick;
+          }
+        }
+        hudAccountName.textContent = `👤 ${displayLabel}`;
+        if (hudSyncDot) {
+          hudSyncDot.textContent = '📴';
+          hudSyncDot.title = 'Chế độ Offline — bấm để đăng nhập đồng bộ cloud';
+        }
+        btnAccount.classList.remove('hidden');
+        syncPrefButtons();
+        engine.startStage(engine.save.unlockedIndex || 0, true);
+        authModal.classList.add('hidden');
+        openMapModal();
+      });
+    }
+
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nick = authNickname.value.trim();
       const pw = authPassword.value;
       authError.classList.add('hidden');
+      if (btnAuthOffline) btnAuthOffline.classList.add('hidden');
       btnAuthSubmit.disabled = true;
       const oldLabel = btnAuthSubmit.textContent;
       btnAuthSubmit.textContent = '⏳ Đang xử lý...';
@@ -1032,6 +1072,9 @@
       } catch (err) {
         authError.textContent = err.message || 'Có lỗi xảy ra, vui lòng thử lại.';
         authError.classList.remove('hidden');
+        if (btnAuthOffline && (!err.status || err.status >= 500)) {
+          btnAuthOffline.classList.remove('hidden');
+        }
       } finally {
         btnAuthSubmit.disabled = false;
         btnAuthSubmit.textContent = oldLabel;
@@ -1122,7 +1165,7 @@
         MarioGame.Cloud &&
         MarioGame.Cloud.isServerMode &&
         MarioGame.Cloud.getUser() &&
-        Date.now() - lastFocusSyncAt > 15000
+        Date.now() - lastFocusSyncAt > 60000
       ) {
         lastFocusSyncAt = Date.now();
         try {
@@ -1157,8 +1200,13 @@
         } else {
           openAuthModal('register');
         }
-      } catch (_err) {
+      } catch (err) {
         openAuthModal('login');
+        if (err && (!err.status || err.status >= 500)) {
+          authError.textContent = err.message || 'Không thể kết nối máy chủ tài khoản lúc này.';
+          authError.classList.remove('hidden');
+          if (btnAuthOffline) btnAuthOffline.classList.remove('hidden');
+        }
       }
     })();
   }

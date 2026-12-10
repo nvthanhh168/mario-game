@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Mario Game - Web English typing game with synced player accounts & leaderboard",
   "dependencies": {
+    "@neondatabase/serverless": "^1.0.2",
     "@vercel/blob": "^2.3.0",
     "@vercel/functions": "^3.11.4"
   }

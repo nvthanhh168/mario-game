@@ -1,9 +1,10 @@
 import {
   buildRankSummary,
   clearSessionCookie,
+  getPlayer,
   getSessionFromRequest,
+  isStorageUnavailable,
   jsonResponse,
-  readPrivateJson,
   recordMetric,
   sanitizeSave
 } from '../../lib/store.js';
@@ -22,7 +23,7 @@ export default {
         return jsonResponse({ authenticated: false }, 200);
       }
 
-      const userDoc = await readPrivateJson(`users/${session.key}.json`);
+      const userDoc = await getPlayer(session.key);
       if (!userDoc) {
         recordMetric('auth.me', 1, { outcome: 'missing_user' });
         return jsonResponse(
@@ -44,7 +45,10 @@ export default {
       });
     } catch (err) {
       console.error('Session check error:', err);
-      recordMetric('auth.me', 1, { outcome: 'error' });
+      recordMetric('auth.me', 1, { outcome: isStorageUnavailable(err) ? 'storage_unavailable' : 'error' });
+      if (isStorageUnavailable(err)) {
+        return jsonResponse({ authenticated: false, error: err.message, code: 'STORAGE_UNAVAILABLE' }, 503);
+      }
       return jsonResponse({ authenticated: false, error: 'Lỗi kiểm tra phiên đăng nhập' }, 500);
     } finally {
       recordMetric('auth.duration_ms', performance.now() - startedAt, { endpoint: 'me' });

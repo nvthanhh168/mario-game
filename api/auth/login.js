@@ -1,14 +1,14 @@
 import {
   buildRankSummary,
   createSessionCookie,
+  getPlayer,
+  isStorageUnavailable,
   jsonResponse,
   normalizeNickname,
-  readPrivateJson,
   recordMetric,
   sanitizeSave,
   validatePassword,
-  verifyPassword,
-  writePrivateJson
+  verifyPassword
 } from '../../lib/store.js';
 
 export default {
@@ -32,7 +32,7 @@ export default {
         return jsonResponse({ error: pwCheck.error }, 400);
       }
 
-      const userDoc = await readPrivateJson(`users/${nickCheck.key}.json`);
+      const userDoc = await getPlayer(nickCheck.key);
       if (!userDoc) {
         recordMetric('auth.login', 1, { outcome: 'not_found' });
         return jsonResponse({ error: 'Chưa có Nickname này! Bé hãy chuyển sang tab Đăng ký nhé.' }, 401);
@@ -47,12 +47,6 @@ export default {
       const save = sanitizeSave(userDoc.save);
       const stats = buildRankSummary(userDoc.key, userDoc.nickname, save, userDoc.updatedAt);
 
-      // Ensure leaderboard index record exists if missing
-      const existingRank = await readPrivateJson(`ranks/${userDoc.key}.json`);
-      if (!existingRank) {
-        await writePrivateJson(`ranks/${userDoc.key}.json`, stats, true);
-      }
-
       recordMetric('auth.login', 1, { outcome: 'success' });
       return jsonResponse(
         {
@@ -66,7 +60,10 @@ export default {
       );
     } catch (err) {
       console.error('Login error:', err);
-      recordMetric('auth.login', 1, { outcome: 'error' });
+      recordMetric('auth.login', 1, { outcome: isStorageUnavailable(err) ? 'storage_unavailable' : 'error' });
+      if (isStorageUnavailable(err)) {
+        return jsonResponse({ error: err.message, code: 'STORAGE_UNAVAILABLE' }, 503);
+      }
       return jsonResponse({ error: 'Không thể đăng nhập lúc này. Vui lòng thử lại.' }, 500);
     } finally {
       recordMetric('auth.duration_ms', performance.now() - startedAt, { endpoint: 'login' });

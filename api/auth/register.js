@@ -1,14 +1,15 @@
 import {
   buildRankSummary,
   createEmptySave,
+  createPlayer,
   createSessionCookie,
+  getPlayer,
   hashPassword,
+  isStorageUnavailable,
   jsonResponse,
   normalizeNickname,
-  readPrivateJson,
   recordMetric,
-  validatePassword,
-  writePrivateJson
+  validatePassword
 } from '../../lib/store.js';
 
 export default {
@@ -33,8 +34,7 @@ export default {
       }
 
       const { key, nickname } = nickCheck;
-      const userPath = `users/${key}.json`;
-      const existing = await readPrivateJson(userPath);
+      const existing = await getPlayer(key);
       if (existing) {
         recordMetric('auth.register', 1, { outcome: 'duplicate' });
         return jsonResponse(
@@ -56,19 +56,13 @@ export default {
         save
       };
 
-      try {
-        await writePrivateJson(userPath, userDoc, false);
-      } catch (writeErr) {
-        const msg = String(writeErr && writeErr.message ? writeErr.message : '');
-        if (/exist|overwrite|already|409/i.test(msg)) {
-          recordMetric('auth.register', 1, { outcome: 'duplicate' });
-          return jsonResponse({ error: 'Nickname này vừa được người khác đăng ký. Bé hãy thử tên khác nhé!' }, 409);
-        }
-        throw writeErr;
+      const created = await createPlayer(userDoc);
+      if (!created) {
+        recordMetric('auth.register', 1, { outcome: 'duplicate' });
+        return jsonResponse({ error: 'Nickname này vừa được người khác đăng ký. Bé hãy thử tên khác nhé!' }, 409);
       }
 
       const stats = buildRankSummary(key, nickname, save, now);
-      await writePrivateJson(`ranks/${key}.json`, stats, true);
 
       recordMetric('auth.register', 1, { outcome: 'success' });
       return jsonResponse(
@@ -83,7 +77,10 @@ export default {
       );
     } catch (err) {
       console.error('Register error:', err);
-      recordMetric('auth.register', 1, { outcome: 'error' });
+      recordMetric('auth.register', 1, { outcome: isStorageUnavailable(err) ? 'storage_unavailable' : 'error' });
+      if (isStorageUnavailable(err)) {
+        return jsonResponse({ error: err.message, code: 'STORAGE_UNAVAILABLE' }, 503);
+      }
       return jsonResponse({ error: 'Không thể tạo tài khoản lúc này. Vui lòng thử lại sau.' }, 500);
     } finally {
       recordMetric('auth.duration_ms', performance.now() - startedAt, { endpoint: 'register' });
